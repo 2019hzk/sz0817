@@ -4,13 +4,15 @@ from asyncio import WindowsSelectorEventLoopPolicy
 from sqlalchemy import String, select
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+
+from atguigu.common.event_loop import run_async
 from atguigu.common.settings import get_settings
 
 # 1. 创建异步引擎（async异步  sync同步）
 engine = create_async_engine(url=get_settings().database_url, echo=False)
 
 # 2. 创建异步session工厂
-AsyncSessionFactory = async_sessionmaker(engine)
+AsyncSessionFactory = async_sessionmaker(engine,expire_on_commit=True)
 
 
 class Base(DeclarativeBase):
@@ -55,7 +57,7 @@ async def compare_expire_on_commit():
 
 async def main():
     # 有些功能支持异步 有些功能还是同步(ddl建表同步操作，必须是同步的连接)
-    # 1. 初始化建表 TODO
+    # 1. 初始化建表
     # 同步方式：Base.metadata.create_all(engine) 结论：在异步连接下，不能直接通过Base.metadata.create_all(engine) 进行ddl的建表操作。
 
     # 异步连接   操作同步建表语句。能够桥接异步连接对同步语句的操作 ：连接对象手上.run_sync()
@@ -65,13 +67,22 @@ async def main():
 
     #
     # # 2. 运行select
-    await select_demo()
+    # await select_demo()
+    await compare_expire_on_commit()
     #
     # # 3. 关闭引擎
-    # await engine.dispose()
+    await engine.dispose()
 
 
 if __name__ == '__main__':
+    run_async(main())
+
+
+
+
+
+
+
     # 原因：windows平台提供的ProactorEventLoop，和很多第三方的驱动【Psycopg】包都不能兼容
     # 只需要将windows平台提供的ProactorEventLoop对象替换成所有平台操作系统层面()都支持的事件循环对象即可(SelectorEventLoop)。
     # python-sdk中可以获取到所有平台都支持的事件循环对象。 selectors
@@ -81,14 +92,8 @@ if __name__ == '__main__':
     # asyncio.run(main(), loop_factory=lambda :asyncio.SelectorEventLoop(selectors.SelectSelector()))
     #
     # 策略二：粒度大
-    asyncio.set_event_loop_policy(WindowsSelectorEventLoopPolicy())
-    asyncio.run(main())
-
-
-
-
-
-
+    # asyncio.set_event_loop_policy(WindowsSelectorEventLoopPolicy())
+    # asyncio.run(main())
 
 # commit 成功后，若 expire_on_commit=True
 # SQLAlchemy 会把 user_tom 内存里的属性全部清空（标记为过期）
