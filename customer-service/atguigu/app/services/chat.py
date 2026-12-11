@@ -5,6 +5,7 @@
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 
+from atguigu.app.models.enums import ConversationMode
 from atguigu.app.models.models import Message, Conversation
 from atguigu.app.schemas import ChatMessageRequest
 from atguigu.common.utils import get_utcnow
@@ -54,14 +55,13 @@ class ChatService:
         conversation.last_active_at = get_utcnow()
 
         # 4. 消息根据会话模型分流
-        if conversation.mode == "AI":
+        if conversation.mode == ConversationMode.AI:
             # a) 交给Agent处理
             pass
         else:
             # QUEUED/HUMAN
             # b) 交给人工客服
             pass
-
 
         # 5) 统一提交
         await self._session.commit()
