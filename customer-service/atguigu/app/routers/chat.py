@@ -1,6 +1,7 @@
 from fastapi import APIRouter
 
 from atguigu.app.depencies import ChatServiceDep, UserRoleDep
+from atguigu.app.schemas import ChatMessageRequest
 
 router = APIRouter(prefix="/api/v1", tags=["对话聊天、加载历史对话路由"])
 
@@ -13,11 +14,12 @@ router = APIRouter(prefix="/api/v1", tags=["对话聊天、加载历史对话路
 @router.post("/chat/messages")
 async def chat_endpoint(
         chat_service: ChatServiceDep,
-        user_role_info: UserRoleDep
+        user_role_info: UserRoleDep,
+        payload: ChatMessageRequest
 ):
     # 1. 接收客户端的数据
     # 2. 调用service组件进行逻辑处理
-    processed_result = chat_service.process_chat()
+    processed_result = await chat_service.process_chat(user_role_info.user_id, payload)
 
     # 3. 返回给客户端需要的数据    
     return processed_result

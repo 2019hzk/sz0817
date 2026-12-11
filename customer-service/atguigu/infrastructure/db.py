@@ -1,7 +1,16 @@
+import logging
+
 from typing import AsyncGenerator
 
 from sqlalchemy.ext.asyncio import create_async_engine, async_sessionmaker, AsyncSession
+
+from atguigu.app.models.models import Base
+from atguigu.common.event_loop import run_async
 from atguigu.common.settings import get_settings
+
+logging.basicConfig(level=logging.INFO)
+
+logger = logging.getLogger(__name__)
 
 # 1. 创建异步引擎(管理数据库连接以及数据库方言)
 engine = create_async_engine(url=get_settings().database_url, echo=False)
@@ -16,3 +25,16 @@ session_factory = async_sessionmaker(engine, expire_on_commit=False)
 async def get_async_session() -> AsyncGenerator[AsyncSession]:
     async  with session_factory() as session:
         yield session
+
+
+#  4. 初始化表创建
+
+async def init_db():
+    async with  engine.begin() as con:
+        await con.run_sync(Base.metadata.drop_all)
+        await con.run_sync(Base.metadata.create_all)
+        logger.info("customer-service服务表结构初始化成功")
+
+
+if __name__ == '__main__':
+    run_async(init_db())
