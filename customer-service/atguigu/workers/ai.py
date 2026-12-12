@@ -34,7 +34,7 @@ class AIWorker:
             chat_service = ChatService(session)
 
             # 2. 领取轮次
-            claimed_turn = await chat_service.claim_turn()
+            claimed_turn = await chat_service.claim_turn_build_payload()
             if claimed_turn is None:
                 return False
 

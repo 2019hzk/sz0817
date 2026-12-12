@@ -179,3 +179,29 @@ class ChatService:
             self._session.add(turn)
 
         return turn
+
+    async def claim_turn_build_payload(self)->tuple[ConversationTurn,dict[str,Any],str] | None:
+        """
+        职责：领取轮次,并且构建二阶段的载荷数据
+        返回值：1. 领取到的轮次，2.构建二阶段调用ai-service需要的载荷数据 3. 返回user_id
+        :return:
+        """
+
+
+        # 1. 领取轮次
+
+
+        # 2. 修改轮次的信息（轮次状态修改为Running）
+
+
+        # 3. 固定轮次的消息和历史消息（载荷数据）
+
+        # 4. 提交
+
+        # 5. 返回
+
+
+
+
+
+
