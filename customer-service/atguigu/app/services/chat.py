@@ -6,9 +6,9 @@ from datetime import timedelta
 from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select
+from sqlalchemy import select,func
 
-from atguigu.app.models.enums import ConversationMode, TurnStatus
+from atguigu.app.models.enums import ConversationMode, TurnStatus, MessageRole
 from atguigu.app.models.models import Message, Conversation, ConversationTurn
 from atguigu.app.schemas import ChatMessageRequest
 from atguigu.app.services.realtime import RealtimeService
@@ -60,8 +60,6 @@ class ChatService:
             ]
 
         }
-
-
 
     async def process_chat(self,
                            user_id: str,
@@ -180,19 +178,32 @@ class ChatService:
 
         return turn
 
-    async def claim_turn_build_payload(self)->tuple[ConversationTurn,dict[str,Any],str] | None:
+    async def claim_turn_build_payload(self) -> tuple[ConversationTurn, dict[str, Any], str] | None:
         """
         职责：领取轮次,并且构建二阶段的载荷数据
         返回值：1. 领取到的轮次，2.构建二阶段调用ai-service需要的载荷数据 3. 返回user_id
         :return:
         """
 
-
         # 1. 领取轮次
+        stmt = select(ConversationTurn).where(
+            ConversationTurn.status == TurnStatus.COLLECTING,
+            ConversationTurn.collect_until <= get_utcnow()
+        ).order_by(ConversationTurn.created_at)
 
+        claimed_turn = await  self._session.scalar(stmt)
 
-        # 2. 修改轮次的信息（轮次状态修改为Running）
+        if claimed_turn is None:
+            return None
 
+        # 2. 查询会话
+        conversation = await self._session.scalar(
+            select(Conversation).where(Conversation.id == claimed_turn.conversation_id))
+
+        # 3. 修改轮次的信息（轮次状态修改为Running）
+        claimed_turn.status = TurnStatus.RUNNING
+        claimed_turn.attempts += 1
+        claimed_turn.snapshot_message_id = await self._get_latest_user_message_id(str(conversation.id))  # 作用1：为当前轮次固定消息充当边界条件 作用2：充当插话校验的条件
 
         # 3. 固定轮次的消息和历史消息（载荷数据）
 
@@ -200,8 +211,15 @@ class ChatService:
 
         # 5. 返回
 
+    async def _get_latest_user_message_id(self, conversation_id: str) -> int:
+        """
+        职责：返回当前轮次对应会话下最新用户角色的消息ID
+        :param conversation_id:
+        :return:
+        """
+        stmt = select(func.max(Message.id)).where(
+            Message.conversation_id == conversation_id,
+            Message.role== MessageRole.USER,
+        )
 
-
-
-
-
+        return await self._session.scalar(stmt)
