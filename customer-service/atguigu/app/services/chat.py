@@ -6,7 +6,7 @@ from datetime import timedelta
 from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select,func
+from sqlalchemy import select, func
 
 from atguigu.app.models.enums import ConversationMode, TurnStatus, MessageRole
 from atguigu.app.models.models import Message, Conversation, ConversationTurn
@@ -203,9 +203,11 @@ class ChatService:
         # 3. 修改轮次的信息（轮次状态修改为Running）
         claimed_turn.status = TurnStatus.RUNNING
         claimed_turn.attempts += 1
-        claimed_turn.snapshot_message_id = await self._get_latest_user_message_id(str(conversation.id))  # 作用1：为当前轮次固定消息充当边界条件 作用2：充当插话校验的条件
+        claimed_turn.snapshot_message_id = await self._get_latest_user_message_id(
+            str(conversation.id))  # 作用1：为当前轮次固定消息充当边界条件 作用2：充当插话校验的条件
 
         # 3. 固定轮次的消息和历史消息（载荷数据）
+        payload: dict[str, Any] = await self._build_request_payload(claimed_turn, str(conversation))
 
         # 4. 提交
 
@@ -219,7 +221,69 @@ class ChatService:
         """
         stmt = select(func.max(Message.id)).where(
             Message.conversation_id == conversation_id,
-            Message.role== MessageRole.USER,
+            Message.role == MessageRole.USER,
         )
 
         return await self._session.scalar(stmt)
+
+    async def _build_request_payload(self,
+                                     claimed_turn: ConversationTurn,
+                                     conversation_id: str) -> dict[str, Any]:
+        """
+        职责： 构建三部分数据
+        {
+         "conversation_id": conversation_id,
+         "current_messages":[],
+         "history_messages":[]
+         }
+        :return:
+        """
+        # 1. 构建当前轮次的消息
+        # 1.1 定义当前轮消息上限的SQL语句
+        stmt = select(func.max(Message.id)).where(
+            Message.conversation_id == conversation_id,
+            Message.role != MessageRole.USER,
+            Message.id < claimed_turn.snapshot_message_id
+        )
+
+        # 1.2 执行当前轮次上限SQL
+        no_user_latest_message_id = await self._session.scalar(stmt) or 0
+
+        # 1.3 定义当前轮次消息的SQL语句
+        current_turn_messages_stmt = select(Message).where(
+            Message.conversation_id == conversation_id,
+            Message.id > no_user_latest_message_id,
+            Message.id <= claimed_turn.snapshot_message_id
+        ).order_by(Message.id)
+
+        # 1.4 执行当前轮次消息的SQL语句
+        current_turn_messages = (await self._session.scalars(current_turn_messages_stmt)).all()
+
+        # 2. 构建辅助当前任务推理的历史对话消息
+        # 2.1 查询历史消息的SQL语句
+        history_messages_stmt = select(Message).where(
+            Message.conversation_id == conversation_id,
+            Message.id < current_turn_messages[0].id
+        ).order_by(Message.id.desc()).limit(30)
+
+        # 2.2 执行历史消息的SQL语句
+        history_messages = reversed((await self._session.scalars(history_messages_stmt)).all())
+
+        return {
+            "conversation_id": conversation_id,
+            "current_messages": [
+                {
+                    "type": current_turn_message.message_type,
+                    "content": current_turn_message.content
+                }
+                for current_turn_message in current_turn_messages
+            ],
+            "history_messages": [
+                {
+                    "type": history_message.message_type,
+                    "role": history_message.role,
+                    "content": history_message.content
+                }
+                for  history_message in history_messages
+            ]
+        }
