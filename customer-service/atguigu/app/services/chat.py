@@ -3,7 +3,7 @@
 无状态的组件，方法
 """
 from datetime import timedelta
-from typing import Any
+from typing import Any, cast
 
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, func
@@ -207,11 +207,13 @@ class ChatService:
             str(conversation.id))  # 作用1：为当前轮次固定消息充当边界条件 作用2：充当插话校验的条件
 
         # 3. 固定轮次的消息和历史消息（载荷数据）
-        payload: dict[str, Any] = await self._build_request_payload(claimed_turn, str(conversation))
+        payload = await self._build_request_payload(claimed_turn, str(conversation))
 
-        # 4. 提交
+        # 4. 提交(刷盘、释放锁)
+        await self._session.commit()
 
         # 5. 返回
+        return claimed_turn, payload, str(conversation.user_id)
 
     async def _get_latest_user_message_id(self, conversation_id: str) -> int:
         """
@@ -284,6 +286,6 @@ class ChatService:
                     "role": history_message.role,
                     "content": history_message.content
                 }
-                for  history_message in history_messages
+                for history_message in history_messages
             ]
         }
