@@ -7,10 +7,12 @@ from typing import Any, cast
 
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, func
+from watchfiles import awatch
 
 from atguigu.app.models.enums import ConversationMode, TurnStatus, MessageRole
-from atguigu.app.models.models import Message, Conversation, ConversationTurn
+from atguigu.app.models.models import Message, Conversation, ConversationTurn, RealtimeEvent
 from atguigu.app.schemas import ChatMessageRequest
+from atguigu.app.services.admin import AdminService
 from atguigu.app.services.realtime import RealtimeService
 from atguigu.common.utils import get_utcnow, get_uid
 from atguigu.common.settings import get_settings
@@ -22,6 +24,7 @@ class ChatService:
         self._session = session
         self._settings = get_settings()
         self.realtime_service = RealtimeService(session)
+        self.admin_service = AdminService(session)
 
     async def get_chat_history(self, user_id: str) -> dict[str, Any]:
         """
@@ -289,3 +292,99 @@ class ChatService:
                 for history_message in history_messages
             ]
         }
+
+    async def finish_turn(self,
+                          claimed_turn: ConversationTurn,
+                          ai_result: dict[str, Any] | None,
+                          error: Exception | None):
+        """
+        职责： 结算轮次
+        维度一： 判断用户是否插话（是否有资格）
+        维度二： 判断是否要重试、转人工兜底、正常落库
+        """
+
+        # 1. 查询会话
+        conversation = await self._session.scalar(
+            select(Conversation).where(Conversation.id == claimed_turn.conversation_id))
+
+        # 2. 校验插话
+        if claimed_turn.snapshot_message_id != await self._get_latest_user_message_id(claimed_turn.conversation_id):
+            # a) 修改轮次状态为已作废
+            claimed_turn.status = TurnStatus.SUPERSEDED
+
+            # b) 提交
+            await self._session.commit()
+
+            # c) 退出
+            return
+
+        # 3. 判断是否出现异常
+        if error is not None:
+
+            if claimed_turn.attempts >= get_settings().ai_worker_max_attempts:
+                # 转人工兜底
+                # a) 初始化工单表记录
+                self.admin_service.create_handoff(conversation, summary="AI 服务多次调用异常，系统自动降级转接人工客服")
+
+                # b) 修改会话的模式
+                conversation.mode = ConversationMode.QUEUED
+
+                # c) 保存消息&&实时事件
+                self._save_ai_reply({"text": "当前智能助手正忙，已自动为您转接人工客服处理，请稍候"}, conversation)
+            else:
+                # 继续重试
+                # a) 退状态
+                claimed_turn.status = TurnStatus.COLLECTING
+
+                # b) 顺延轮次重试时间
+                claimed_turn.collect_until = get_utcnow() + timedelta(
+                    seconds=get_settings().ai_worker_retry_delay_seconds)
+
+            # c) 提交
+            await self._session.commit()
+
+            # d) 退出
+            return
+
+        # 4. 正常落库(ai_result)
+        # 4.1 从ai_result获取回复类型
+        reply_type = ai_result['reply_type']
+
+        # 4.2 回复类型是转人工
+        if reply_type == "REQUEST_HANDOFF":
+            # a) 初始化工单表记录
+            self.admin_service.create_handoff(conversation, summary=ai_result['summary'])
+
+            # b) 修改会话的模式
+            conversation.mode = ConversationMode.QUEUED
+
+        # 4.3 回复类型不管是转人工还是非转人工
+        self._save_ai_reply(ai_result, conversation)
+
+        await self._session.commit()
+
+    def _save_ai_reply(self,
+                       ai_result: dict[str, Any],
+                       conversation: Conversation):
+        """
+        职责： 分别像消息表以及事实事件表中插入记录
+        1. 如果不是转接人工，只需要推送给用户端即可，让用户端可以看到AI 推理后结果
+        2. 如果是转接人工，即需要通知用后端（让用户端看到转接提示），还需要通知客服端（让客服的前端 调用刷新工单列表的接口，让客服能够看到哪个用户创建了哪个工单）
+        """
+        # a) 保存ai_result到messages表
+        message = Message(
+            message_id=get_uid("msg"),
+            conversation_id=conversation.id,
+            role=MessageRole.AI,
+            message_type="text",
+            content=ai_result
+        )
+
+        self._session.add(message)
+
+        # b) 更新会话的时间
+        conversation.last_active_at = get_utcnow()
+
+        # c) 保存实时推送事件到realtime_events
+        self.realtime_service.add_event(message, conversation, notify_user=True,
+                                        notify_staff=conversation.mode == ConversationMode.QUEUED)
