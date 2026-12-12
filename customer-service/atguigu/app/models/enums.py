@@ -1,5 +1,6 @@
 from enum import StrEnum, Enum
 
+
 class MessageRole(StrEnum):
     """
     消息角色枚举值(3)
@@ -19,6 +20,7 @@ class ConversationMode(StrEnum):
     HUMAN = "HUMAN"
     CLOSED = "CLOSED"
 
+
 class TurnStatus(StrEnum):
     """
     会话轮次状态枚举值(5)
@@ -29,3 +31,9 @@ class TurnStatus(StrEnum):
     COMPLETED = "COMPLETED"
     SUPERSEDED = "SUPERSEDED"
     FAILED = "FAILED"
+
+
+class HandoffStatus(StrEnum):
+    WAITING = "WAITING"
+    ACTIVE = "ACTIVE"
+    RESOLVED = "RESOLVED"
