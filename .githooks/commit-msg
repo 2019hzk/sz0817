@@ -1,0 +1,65 @@
+#!/bin/sh
+# 提交信息格式校验（规范见仓库根目录 COMMIT_CONVENTION.md）
+# 启用：git config core.hooksPath .githooks
+
+MSG_FILE="$1"
+
+# 0. 清理提交信息并写回（PyCharm 等 IDE 不会自动去掉模板里的注释行）
+#    - 删除 `git commit -v` 的剪刀线及其后的 diff
+#    - 删除所有以 # 开头的行
+#    - 去掉开头和结尾的空行
+TMP_FILE="$MSG_FILE.tmp.$$"
+sed -e '/^# -\{24\} >8 -\{24\}/,$d' -e '/^#/d' "$MSG_FILE" \
+  | awk '
+      { line[NR] = $0 }
+      END {
+        s = 1; while (s <= NR && line[s] ~ /^[[:space:]\r]*$/) s++
+        e = NR; while (e >= s && line[e] ~ /^[[:space:]\r]*$/) e--
+        for (i = s; i <= e; i++) print line[i]
+      }' > "$TMP_FILE" \
+  && cat "$TMP_FILE" > "$MSG_FILE"
+rm -f "$TMP_FILE"
+
+# 取第一行作为标题
+SUBJECT=$(head -n 1 "$MSG_FILE" | tr -d '\r')
+
+# 放行 git 自动生成的信息
+case "$SUBJECT" in
+  "Merge "*|"Revert "*|"fixup! "*|"squash! "*|"amend! "*) exit 0 ;;
+esac
+
+TYPES='feat|fix|refactor|docs|chore|test|perf|style'
+
+fail() {
+  echo "" >&2
+  echo "✗ 提交信息不符合规范：$1" >&2
+  echo "  当前标题：$SUBJECT" >&2
+  echo "" >&2
+  echo "  格式：<type>(<scope>): [dayNN] <阶段> <做了什么>" >&2
+  echo "  type：feat fix refactor docs chore test perf style" >&2
+  echo "  示例：feat(chat): [day04] 阶段三 轮次结算：AI 回复落库并更新会话状态" >&2
+  echo "        fix(ai-worker): [day05] 修复轮次领取并发重复的问题" >&2
+  echo "        chore: 新增仓库根 .gitignore" >&2
+  echo "" >&2
+  echo "  详见 COMMIT_CONVENTION.md" >&2
+  echo "" >&2
+  exit 1
+}
+
+[ -z "$SUBJECT" ] && fail "标题为空"
+
+# 1. type(scope): 描述
+echo "$SUBJECT" | grep -Eq "^($TYPES)(\([a-z0-9][a-z0-9-]*\))?: [^ ]" \
+  || fail "开头必须是 type(scope): 描述（type 小写英文，scope 小写英文/数字/短横线，冒号后一个空格）"
+
+# 2. feat / fix / refactor 必须带 [dayNN]，且紧跟在冒号后面
+if echo "$SUBJECT" | grep -Eq '^(feat|fix|refactor)'; then
+  echo "$SUBJECT" | grep -Eq '^[a-z]+(\([a-z0-9-]+\))?: \[day[0-9]{2}\] [^ ]' \
+    || fail "feat/fix/refactor 必须在冒号后写 [dayNN]（两位数字，如 [day04]），后面跟一个空格和描述"
+fi
+
+# 3. 不要再写无信息量的词
+echo "$SUBJECT" | grep -Eq '编码实现|上午|下午' \
+  && fail "请去掉“编码实现/上午/下午”，直接写做了什么"
+
+exit 0
