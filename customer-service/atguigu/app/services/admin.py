@@ -1,7 +1,7 @@
 from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select
+from sqlalchemy import select, func
 from fastapi import HTTPException, status
 
 from atguigu.app.models.enums import HandoffStatus, ConversationMode, MessageRole
@@ -155,3 +155,20 @@ class AdminService:
         conversation.last_active_at = get_utcnow()
 
         self._realtime_service.add_event(message, conversation, notify_user=True)
+
+    async def get_metrics(self) -> dict[str, Any]:
+        """
+        职责：查询四类指标的总数
+        会话类指标
+        工单类型指标
+        """
+
+        return {
+            "conversations": await self._get_count(Conversation.id),
+            "handoffs": await self._get_count(Handoff.id),
+            "queued":await  self._get_count(Conversation.id, Conversation.mode == ConversationMode.QUEUED),
+            "human": await self._get_count(Conversation.id, Conversation.mode == ConversationMode.HUMAN)
+        }
+
+    async def _get_count(self, col: Any, *condition_expr: Any) -> int:
+        return await self._session.scalar(select(func.count(col)).where(*condition_expr))
