@@ -1,10 +1,12 @@
 import asyncio
+import json
 import logging
 
 from redis import RedisError
 from watchfiles import awatch
 
 from atguigu.app.services.realtime import RealtimeService
+from atguigu.common.event_loop import run_async
 from atguigu.infrastructure.redis_client import redis_client
 
 logging.basicConfig(level=logging.INFO)
@@ -37,10 +39,14 @@ class RealtimeWorker:
             # 2. 获取实时事件
             event = await realtime_service.claim_event()
 
-            # 3. 发布
+            if event is None:
+                return  False
 
+            # 3. 发布(发布通道以及发布的事件数据)
+            target_channel = event.target
+            target_channel_data = event.data
             try:
-                await self._redis_client.publish()
+                await self._redis_client.publish(target_channel, json.dumps(target_channel_data, ensure_ascii=False))
             except RedisError as exc:
                 logger.error(f"发布者发布事件到Redis通道失败,原因:{exc}")
                 return False
@@ -50,3 +56,13 @@ class RealtimeWorker:
 
             # 5. 返回True
             return True
+
+
+async def main():
+    worker = RealtimeWorker()
+
+    await worker.start()
+
+
+if __name__ == '__main__':
+    run_async(main())
