@@ -44,7 +44,7 @@ class AdminService:
         # a) 更新工单的状态
         handoff.status = HandoffStatus.ACTIVE
         # b) 更新工单对应的客服ID
-        handoff.staff_id=staff_id
+        handoff.staff_id = staff_id
         # c) 更新工单对应的会话模式
         conversation.mode = ConversationMode.HUMAN
 
@@ -59,9 +59,9 @@ class AdminService:
         职责：查询工单对应的会话下的所有消息
         """
 
-        stmt = (select(Message).join(Conversation,
-                                     Message.conversation_id == Conversation.id)
-                .where(Handoff.id == handoff_id))
+        stmt = select(Message).join(Handoff, Handoff.conversation_id == Message.conversation_id).where(
+            Handoff.id == handoff_id
+        ).order_by(Message.created_at)
 
         messages = (await self._session.scalars(stmt)).all()
 
