@@ -27,23 +27,42 @@ class AdminService:
 
         self._session.add(handoff)
 
+    async def resolve_reply(self, handoff_id: str):
+        """
+        职责： 客服结束对话
+        1. 修改工单状态
+        2. 修改会话模式
+        3. 保存消息和实时事件（用户、结束语）
+        """
 
-    async  def reply_messages(self,handoff_id:str,payload:ReplyMessageRequest):
+        # 1. 查询工单以及会话
+        handoff, conversation = await  self._get_handoff_and_conversation(handoff_id)
+
+        # 2. 修改
+        # a) 修改工单状态
+        handoff.status = HandoffStatus.RESOLVED
+        # b) 修改会话模式(切回AI)
+        conversation.mode = ConversationMode.AI
+
+        # 3. 保存
+        self._save_human_reply(conversation, reply_content="人工客服已结束服务，后续将由 AI 客服继续为您服务")
+
+        # 4. 提交
+        await self._session.commit()
+
+    async def reply_messages(self, handoff_id: str, payload: ReplyMessageRequest):
         """
         职责：客服回复用户
         """
 
         # 1. 查询会话
-        _,conversation=await self._get_handoff_and_conversation(handoff_id)
-
+        _, conversation = await self._get_handoff_and_conversation(handoff_id)
 
         # 2. 保存
-        self._save_human_reply(conversation,reply_content=payload.text)
+        self._save_human_reply(conversation, reply_content=payload.text)
 
         # 3. 提交
         await self._session.commit()
-
-
 
     async def accept_handoff(self, handoff_id: str, staff_id: str):
         """

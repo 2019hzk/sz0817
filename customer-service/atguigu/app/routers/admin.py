@@ -1,5 +1,4 @@
-
-from fastapi import APIRouter,status
+from fastapi import APIRouter, status
 from atguigu.app.depencies import AdminServiceDep, StaffRoleDep
 from atguigu.app.schemas import ReplyMessageRequest
 
@@ -23,7 +22,7 @@ async def get_handoff_messages_endpoint(handoff_id: str,
     return await  admin_service.get_handoff_messages(handoff_id)
 
 
-@router.post("/handoffs/{handoff_id}/accept", description="接收工单",status_code=status.HTTP_204_NO_CONTENT)
+@router.post("/handoffs/{handoff_id}/accept", description="接收工单", status_code=status.HTTP_204_NO_CONTENT)
 async def accept_handoff_endpoint(handoff_id: str,
                                   staff_role: StaffRoleDep,
                                   admin_service: AdminServiceDep
@@ -31,10 +30,21 @@ async def accept_handoff_endpoint(handoff_id: str,
     return await  admin_service.accept_handoff(handoff_id, staff_role.user_id)
 
 
-@router.post("/handoffs/{handoff_id}/messages", description="客服回复",status_code=status.HTTP_204_NO_CONTENT)
+@router.post("/handoffs/{handoff_id}/messages", description="客服回复", status_code=status.HTTP_204_NO_CONTENT)
 async def reply_messages_endpoint(handoff_id: str,
                                   _: StaffRoleDep,
                                   admin_service: AdminServiceDep,
-                                  payload:ReplyMessageRequest
+                                  payload: ReplyMessageRequest
                                   ):
-    return await  admin_service.reply_messages(handoff_id,payload)
+    return await  admin_service.reply_messages(handoff_id, payload)
+
+
+# http://127.0.0.1:8000/api/v1/handoffs/1/resolve
+
+
+@router.post("/handoffs/{handoff_id}/resolve", description="客服结束", status_code=status.HTTP_204_NO_CONTENT)
+async def resolve_reply_endpoint(handoff_id: str,
+                                 _: StaffRoleDep,
+                                 admin_service: AdminServiceDep,
+                                 ):
+    return await  admin_service.resolve_reply(handoff_id)
