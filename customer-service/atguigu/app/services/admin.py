@@ -6,6 +6,7 @@ from fastapi import HTTPException, status
 
 from atguigu.app.models.enums import HandoffStatus, ConversationMode, MessageRole
 from atguigu.app.models.models import Handoff, Conversation, Message, RealtimeEvent
+from atguigu.app.schemas import ReplyMessageRequest
 from atguigu.app.services.realtime import RealtimeService
 from atguigu.common.utils import get_uid, get_utcnow
 
@@ -26,6 +27,24 @@ class AdminService:
 
         self._session.add(handoff)
 
+
+    async  def reply_messages(self,handoff_id:str,payload:ReplyMessageRequest):
+        """
+        职责：客服回复用户
+        """
+
+        # 1. 查询会话
+        _,conversation=await self._get_handoff_and_conversation(handoff_id)
+
+
+        # 2. 保存
+        self._save_human_reply(conversation,reply_content=payload.text)
+
+        # 3. 提交
+        await self._session.commit()
+
+
+
     async def accept_handoff(self, handoff_id: str, staff_id: str):
         """
         职责： 接收工单
@@ -34,7 +53,7 @@ class AdminService:
         3.给用户端发送实时事件，让用户能够看到客服接入时刻
         """
         # 1. 查询工单、会话对象
-        handoff, conversation = self._get_handoff_and_conversation(handoff_id)
+        handoff, conversation = await self._get_handoff_and_conversation(handoff_id)
 
         # 2. 判断是否被别的客服接入过
         if handoff.status == HandoffStatus.ACTIVE:

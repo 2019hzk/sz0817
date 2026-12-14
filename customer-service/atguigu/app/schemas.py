@@ -16,6 +16,10 @@ class CurrentUser(BaseModel):
 
 
 class ChatMessageRequest(BaseModel):
-    message_id: str    #  业务去重要用的消息ID,前端携带的
-    type: str          #  消息的类型： text  or object
-    content: dict[str, Any]   # 消息的内容 字典
+    message_id: str  # 业务去重要用的消息ID,前端携带的
+    type: str  # 消息的类型： text  or object
+    content: dict[str, Any]  # 消息的内容 字典
+
+
+class ReplyMessageRequest(BaseModel):
+    text: str
