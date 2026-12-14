@@ -1,6 +1,8 @@
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy import select
 
 from atguigu.app.models.models import Message, Conversation, RealtimeEvent
+from atguigu.common.utils import get_utcnow
 
 
 class RealtimeService:
@@ -34,10 +36,24 @@ class RealtimeService:
         # 2. 确定通道数据
         channel_data = {
             "conversation_mode": conversation.mode,  # 会话模式（服务于用户端的右上角徽章实时变化、客服端）
-            "role": message.role,                     # 头像以及气泡区位置，消息的角色
-            "content": message.content              # 消息内容
+            "role": message.role,  # 头像以及气泡区位置，消息的角色
+            "content": message.content  # 消息内容
         }
 
         # 3.  插入
         for channel in target_channels:
             self._session.add(RealtimeEvent(target=channel, data=channel_data))
+
+    async def claim_event(self) -> RealtimeEvent:
+        """
+        职责：查询未发布的事件（每次只获取一条未发布的事件）
+        """
+        stmt = select(RealtimeEvent).where(RealtimeEvent.published_at.is_(None)).order_by(RealtimeEvent.created_at)
+
+        return await  self._session.scalar(stmt)
+
+    async def mark_event(self, event: RealtimeEvent):
+
+        event.published_at = get_utcnow()
+
+        await self._session.commit()
