@@ -51,6 +51,7 @@ class AIWorker:
             await chat_service.finish_turn(claimed_turn,ai_result,error)
 
             # 5. 返回
+
             return True
 
     async def _call_ai_service(self,

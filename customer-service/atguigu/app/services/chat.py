@@ -127,7 +127,7 @@ class ChatService:
         stmt = select(Conversation).where(
             Conversation.user_id == user_id,
             Conversation.mode != ConversationMode.CLOSED
-        )
+        ).with_for_update()
 
         # b) 执行SQL语句
         conversation = await  self._session.scalar(stmt)
@@ -201,8 +201,7 @@ class ChatService:
 
         # 2. 查询会话
         conversation = await self._session.scalar(
-            select(Conversation).where(Conversation.id == claimed_turn.conversation_id))
-
+            select(Conversation).where(Conversation.id == claimed_turn.conversation_id).with_for_update())
         # 3. 修改轮次的信息（轮次状态修改为Running）
         claimed_turn.status = TurnStatus.RUNNING
         claimed_turn.attempts += 1
@@ -305,7 +304,7 @@ class ChatService:
 
         # 1. 查询会话
         conversation = await self._session.scalar(
-            select(Conversation).where(Conversation.id == claimed_turn.conversation_id))
+            select(Conversation).where(Conversation.id == claimed_turn.conversation_id).with_for_update())
 
         # 2. 校验插话
         if claimed_turn.snapshot_message_id != await self._get_latest_user_message_id(claimed_turn.conversation_id):
