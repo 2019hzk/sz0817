@@ -56,13 +56,3 @@ class RealtimeWorker:
 
             # 5. 返回True
             return True
-
-
-async def main():
-    worker = RealtimeWorker()
-
-    await worker.start()
-
-
-if __name__ == '__main__':
-    run_async(main())
