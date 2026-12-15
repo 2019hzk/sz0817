@@ -17,10 +17,18 @@ class AIWorker:
 
     async def start(self):
         logger.info("AI Worker已经启动")
-
         # 轮询
+        error_count = 0
         while True:
-            claimed_turn = await self._claim_process_turn()
+            try:
+                claimed_turn = await self._claim_process_turn()
+                error_count = 0
+            except Exception as exc:
+                error_count += 1  # 5
+                # a) 稍后重试(1--1s 2---2s 3--4s:指数级退避)
+                await asyncio.sleep(min(2 ** error_count, 30))  # 30
+                # b) 继续
+                continue
             if not claimed_turn:
                 await asyncio.sleep(get_settings().ai_worker_poll_interval_ms / 1000)
 
@@ -48,7 +56,7 @@ class AIWorker:
             ai_result, error = await self._call_ai_service(payload, user_id)
 
             # 4. 结算轮次入库
-            await chat_service.finish_turn(claimed_turn,ai_result,error)
+            await chat_service.finish_turn(claimed_turn, ai_result, error)
 
             # 5. 返回
 
