@@ -209,7 +209,7 @@ class ChatService:
             str(conversation.id))  # 作用1：为当前轮次固定消息充当边界条件 作用2：充当插话校验的条件
 
         # 3. 固定轮次的消息和历史消息（载荷数据）
-        payload = await self._build_request_payload(claimed_turn, str(conversation))
+        payload = await self._build_request_payload(claimed_turn, str(conversation.id))
 
         # 4. 提交(刷盘、释放锁)
         await self._session.commit()
@@ -321,6 +321,7 @@ class ChatService:
         if error is not None:
 
             if claimed_turn.attempts >= get_settings().ai_worker_max_attempts:
+                claimed_turn.status = TurnStatus.FAILED
                 # 转人工兜底
                 # a) 初始化工单表记录
                 self.admin_service.create_handoff(conversation, summary="AI 服务多次调用异常，系统自动降级转接人工客服")
@@ -346,6 +347,7 @@ class ChatService:
             return
 
         # 4. 正常落库(ai_result)
+        claimed_turn.status = TurnStatus.COMPLETED
         # 4.1 从ai_result获取回复类型
         reply_type = ai_result['reply_type']
 
