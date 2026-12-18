@@ -1,7 +1,7 @@
 from typing import Any
 
 from fastapi import APIRouter, status
-from atguigu.app.depencies import AdminServiceDep, StaffRoleDep, AdminRoleDep
+from atguigu.app.dependencies import AdminServiceDep, StaffRoleDep, AdminRoleDep
 from atguigu.app.schemas import ReplyMessageRequest
 
 router = APIRouter(prefix="/api/v1", tags=["管理员以及客服工作台对应的路由"])
