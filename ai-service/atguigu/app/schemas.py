@@ -12,3 +12,4 @@ class AgentRunPayload(BaseModel):
 class CurrentUser(BaseModel):
     user_id: str
     role: Literal["user", "admin"]
+    access_token: str

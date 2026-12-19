@@ -1,20 +1,23 @@
 """
 接入Agent完成，运行推理
 """
-from typing import Annotated
+from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Request
 
-from atguigu.app.dependencies import UserInfoRole, require_internal_service
+from atguigu.app.dependencies import UserInfoRole, require_internal_service, AgentExecutorDep
 from atguigu.app.schemas import AgentRunPayload
 
 router = APIRouter(prefix="/internal/v1", tags=["AI Service的Agent运行路由"])
 
 
 @router.post("/agent/runs")
-async def start_run(payload: AgentRunPayload,
-                    _: Annotated[None, Depends(require_internal_service)],
-                    user_info_role: UserInfoRole):
+async def start_run_endpoint(
+        payload: AgentRunPayload,
+        _: Annotated[None, Depends(require_internal_service)],
+        user_info_role: UserInfoRole,
+        agent_executor: AgentExecutorDep
+) -> dict[str, Any]:
     """
     FastAPI 自动完成反序列
     1. 从请求体中获取json格式字符串
@@ -23,4 +26,5 @@ async def start_run(payload: AgentRunPayload,
     :param payload:
     :return:
     """
-    pass
+
+    return await agent_executor.run_execute(payload, user_info_role.access_token)
