@@ -9,7 +9,7 @@ from enum import StrEnum
 from langchain.tools import BaseTool
 
 from atguigu.agent.harness.tool.definitions import search_products, get_product, list_orders, get_order, get_logistics, \
-    list_after_sales, search_knowledge
+    list_after_sales, search_knowledge, load_skill
 
 
 class ToolCategory(StrEnum):
@@ -31,23 +31,22 @@ class ToolCatalog:
         self.tools = [tool for _, tool in tools]
         self.name_to_category = {tool.name: category for category, tool in tools}  # 工具名和工具类别
 
-
-    def get_agent_tools(self)->list[BaseTool]:
+    def get_agent_tools(self) -> list[BaseTool]:
         """
         职责：将所有的工具（三类工具对象）返回给Agent
         :return:
         """
-        return  self.tools
+        return self.tools
 
 
-
-TOOL_CATALOG=ToolCatalog(
+TOOL_CATALOG = ToolCatalog(
     tools=[(ToolCategory.BUISINESS, search_products),
            (ToolCategory.BUISINESS, get_product),
            (ToolCategory.BUISINESS, list_orders),
            (ToolCategory.BUISINESS, get_order),
            (ToolCategory.BUISINESS, get_logistics),
            (ToolCategory.BUISINESS, list_after_sales),
-           (ToolCategory.KNOWLEDGE, search_knowledge)
+           (ToolCategory.KNOWLEDGE, search_knowledge),
+           (ToolCategory.GUIDANCE, load_skill)
            ]
 )

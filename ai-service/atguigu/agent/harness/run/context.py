@@ -2,10 +2,11 @@
 上下文模块
 """
 import json
-from typing import Any
+from typing import Any, NotRequired
 from dataclasses import dataclass
 
 from langchain_core.messages import BaseMessage, HumanMessage, AIMessage
+from langchain.agents import AgentState
 
 from atguigu.app.schemas import AgentRunPayload
 from atguigu.common.settings import get_settings
@@ -15,6 +16,10 @@ from atguigu.common.settings import get_settings
 class RequestContext:
     access_token: str
     trace_id: str
+
+
+class AgentRunState(AgentState):
+    skill_code: NotRequired[str]
 
 
 def build_message_context(payload: AgentRunPayload) -> list[BaseMessage]:
