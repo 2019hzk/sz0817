@@ -120,7 +120,7 @@ def _summary_tokens(usage_cb: UsageMetadataCallbackHandler) -> tuple[int, int]:
 
 
 def _update_model_name(agent_trace: AgentTrace,
-                       messages: list[dict[str, Any]]):
+                       messages: list[BaseMessage]):
     for message in reversed(messages):
 
         if isinstance(message, AIMessage):
