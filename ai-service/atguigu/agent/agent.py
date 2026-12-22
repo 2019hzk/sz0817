@@ -5,6 +5,7 @@ from atguigu.agent.harness.middleware.scope import SkillScopeMiddleware
 from atguigu.agent.harness.run.context import RequestContext, AgentRunState
 from atguigu.agent.harness.tool.catalog import TOOL_CATALOG
 from atguigu.agent.llm.adapter import get_main_llm_model_client, get_fallback_llm_model_client
+from atguigu.agent.llm.output import AgentOutput
 from atguigu.agent.llm.prompt import  get_system_prompt
 
 def create_ai_agent():
@@ -23,6 +24,7 @@ def create_ai_agent():
         ],
         context_schema=RequestContext,
         state_schema=AgentRunState,
+        response_format=AgentOutput   # 客户端ChatDeepSeek
 
 
     )
