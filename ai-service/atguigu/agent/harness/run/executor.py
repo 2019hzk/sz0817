@@ -2,6 +2,8 @@ import logging
 import time
 
 from atguigu.agent.harness.run.context import build_message_context, RequestContext
+from atguigu.agent.harness.validator.errors import AgentValidatedError
+from atguigu.agent.harness.validator.validator import Validator
 
 logging.basicConfig(level=logging.INFO)
 
@@ -25,6 +27,7 @@ class AgentExecutor:
     def __init__(self, session: AsyncSession, agent: Any):
         self._session = session
         self._agent = agent
+        self._validator = Validator(session)
         self._settings = get_settings()
 
     async def run_execute(self,
@@ -104,6 +107,16 @@ class AgentExecutor:
                                                                config={"callbacks": [usage_cb]})
             # 3. 更新Agent使用模型的真实名字
             _update_model_name(agent_trace, state_result['messages'])
+
+            try:
+                await self._validator.validate(agent_out=state_result['structured_response'],
+                                               trace_id=agent_trace.id,
+                                               skill_code=state_result.get('skill_code'))
+            except  AgentValidatedError as exc:
+                # 纠错重试
+                pass
+
+
         finally:
             # 4. 计算token用量以及更新
             input_tokens, output_tokens = _summary_tokens(usage_cb)
