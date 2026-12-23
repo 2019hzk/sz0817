@@ -7,6 +7,7 @@
 from langchain_deepseek import ChatDeepSeek
 from langchain_openai import ChatOpenAI
 from atguigu.common.settings import get_settings
+from typesafe_sdk import  AsyncTypeSafeClient
 
 
 def get_main_llm_model_client():
@@ -18,7 +19,7 @@ def get_main_llm_model_client():
         base_url=settings.llm_base_url,
         timeout=settings.llm_timeout_seconds,
         max_retries=settings.llm_max_retries,
-        extra_body={"thinking":{"type":"disabled"}}
+        extra_body={"thinking": {"type": "disabled"}}
     )
 
 
@@ -31,4 +32,14 @@ def get_fallback_llm_model_client():
         base_url=settings.llm_fallback_base_url,
         timeout=settings.llm_timeout_seconds,
         max_retries=settings.llm_fallback_max_retries
+    )
+
+
+def get_jev_client() -> AsyncTypeSafeClient:
+    """获取 TypeSafe Jev 模型客户端实例"""
+    settings = get_settings()
+    return AsyncTypeSafeClient(
+        api_key=settings.typesafe_api_key,
+        base_url=settings.typesafe_base_url,
+        model=settings.typesafe_model
     )

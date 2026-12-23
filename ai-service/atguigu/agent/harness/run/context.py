@@ -5,9 +5,10 @@ import json
 from typing import Any, NotRequired
 from dataclasses import dataclass
 
-from langchain_core.messages import BaseMessage, HumanMessage, AIMessage
+from langchain_core.messages import BaseMessage, HumanMessage, AIMessage, SystemMessage
 from langchain.agents import AgentState
 
+from atguigu.agent.harness.rule.skill import SkillCode, SKILL_CATALOG
 from atguigu.app.schemas import AgentRunPayload
 from atguigu.common.settings import get_settings
 
@@ -22,30 +23,41 @@ class AgentRunState(AgentState):
     skill_code: NotRequired[str]
 
 
-def build_message_context(payload: AgentRunPayload) -> list[BaseMessage]:
+def build_message_context(payload: AgentRunPayload, skill_code: SkillCode | None) -> list[BaseMessage]:
     """
     职责: 根据用户的载荷消息内容，标准为LangChain的消息对象列表
     :param payload:
     :return:
     """
 
-    # 1. 当前轮对应的历史消息
+    final_messages: list[BaseMessage] = []
+
+    # 1.  获取领域码对应的指导
+    if skill_code is not None:
+        skill_definition = SKILL_CATALOG.get_skill_definition(skill_code)
+        skill_guidance = "\n".join(
+            f"{index}. {guidance}" for index, guidance in enumerate(skill_definition.guidance, start=1)
+        )
+        final_messages.append(
+            SystemMessage(content=f"已加载技能 {skill_code}，请遵循以下指引：\n{skill_guidance}")
+        )
+
+    # 2. 当前轮对应的历史消息
     history_messages: list[dict[str, Any]] = _build_history_messages(payload.history_messages)
 
-    final_messages: list[BaseMessage] = [
+    final_messages.extend([
         HumanMessage(content=_format_message(history_message))
         if history_message['role'] == "USER"
         else
         AIMessage(content=_format_message(history_message))
         for history_message in history_messages
-    ]
+    ])
 
-    # 2. 当前轮次的消息
+    # 3. 当前轮次的消息
     message_content = _build_turn_messages(payload.current_messages)
     final_messages.append(HumanMessage(content=message_content))
 
-    # 3. 返回
-
+    # 4. 返回
     return final_messages
 
 
@@ -81,7 +93,7 @@ def _build_history_messages(history_messages: list[dict[str, Any]]) -> list[dict
 
     messages.reverse()
     # 3. 根据消息角色裁剪(生成器对象)
-    user_message_index = next((index for index, message in enumerate(messages) if message['role'] == "USER"),None)
+    user_message_index = next((index for index, message in enumerate(messages) if message['role'] == "USER"), None)
 
     # 4. 返回历史消息
     return messages[user_message_index:] if user_message_index is not None else messages

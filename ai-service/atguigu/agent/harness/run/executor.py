@@ -3,7 +3,9 @@ import time
 
 from atguigu.agent.harness.run.context import build_message_context, RequestContext
 from atguigu.agent.harness.validator.errors import AgentValidatedError
-from atguigu.agent.harness.validator.validator import Validator
+from atguigu.agent.harness.validator.jev import check_input
+from atguigu.agent.harness.validator.validator import Validator, build_result
+from atguigu.agent.llm.output import ReplyType
 
 logging.basicConfig(level=logging.INFO)
 
@@ -94,17 +96,24 @@ class AgentExecutor:
         """
         usage_cb = UsageMetadataCallbackHandler()
         try:
+            need_handoff, skill_code, jev_input_tokens, jev_output_tokens = await check_input(payload.current_messages)
+            if need_handoff:
+                return build_result(
+                    ReplyType.REQUEST_HANDOFF,
+                    text="已收到您的诉求，正在为您转接人工客服优先处理，请稍候。",
+                    summary="用户要求转接人工客服或情绪较为焦急，请人工客服优先介入处理。"
+                )
+
             # 1. 构建上下文
             # 1.1 构建消息上下文
-            standard_messages: list[BaseMessage] = build_message_context(payload)
+            standard_messages: list[BaseMessage] = build_message_context(payload, skill_code)
             # 1.2 构建请求上下文
             context = RequestContext(access_token=access_token, trace_id=agent_trace.id)
 
             # 2. 核心推理逻辑(调用LLM/调用工具，跑循环)
-            skill_code = None
             for attempt in range(self._settings.agent_max_attempts):
                 # 2.1 真正的推理
-                state_result: dict[str, Any] = self._agent.ainvoke(
+                state_result: dict[str, Any] = await self._agent.ainvoke(
                     {"messages": standard_messages, "skill_code": skill_code},
                     context=context,
                     config={"callbacks": [usage_cb]})
