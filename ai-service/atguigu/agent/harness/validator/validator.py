@@ -70,7 +70,9 @@ class Validator:
 
             # ⑥： 有调用成功的业务工具，校验事实，进行读写校验
             # 读校验(使用LLM回复类型)
+
             validate_answer(agent_out.text, success_bs_tool_calls)
+
             # 写校验(使用LLM回复的page_action)
             page_action: dict[str, Any] = validate_page(agent_out.page_action, success_bs_tool_calls)
             # ⑦：返回
